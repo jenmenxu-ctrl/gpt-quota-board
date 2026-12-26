@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#fbfbfd" id="themeColorMeta" />
+  <title>GPT 额度管家</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="globalnav">
+    <div class="globalnav-inner">
+      <div class="nav-brand">
+        <span class="nav-brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3.2A8.8 8.8 0 0 1 20.8 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M20.8 12A8.8 8.8 0 0 1 12 20.8" stroke="#86868b" stroke-width="2" stroke-linecap="round"/>
+            <path d="M12 20.8A8.8 8.8 0 0 1 3.2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M3.2 12A8.8 8.8 0 0 1 12 3.2" stroke="#86868b" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="17.8" cy="6.2" r="2" fill="#0071e3"/>
+          </svg>
+        </span>
+        <span class="nav-brand-title">GPT 额度管家</span>
+      </div>
+
+      <div class="nav-right">
+        <button type="button" class="status-pill" id="localModelPill" title="点击重新检测本地千问 4 模型">
+          <span class="dot" id="localModelDot"></span>
+          <span id="localModelText">检测本地模型…</span>
+        </button>
+
+        <div class="status-pill" id="syncPill" title="直连 OpenAI 官方用量接口同步真实额度">
+          <span class="dot" id="syncDot"></span>
+          <span id="syncText">正在同步…</span>
+        </div>
+
+        <button type="button" class="nav-icon-btn" id="notifyBtn" title="到期桌面提醒开关" aria-label="到期桌面提醒开关">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span class="notify-badge-dot" id="notifyBadgeDot"></span>
+        </button>
+
+        <div class="theme-segmented" role="group" aria-label="外观模式">
+          <button type="button" class="seg-btn is-active" id="themeLightBtn" data-theme="light">浅色</button>
+          <button type="button" class="seg-btn" id="themeDarkBtn" data-theme="dark">深色</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <section class="hero-header">
+      <div class="hero-left">
+        <h1 class="hero-title">GPT 额度管家</h1>
+        <p class="hero-sub" id="heroSub">正在读取 4 个账号的实时额度与恢复时间…</p>
+      </div>
+
+      <div class="hero-actions">
+        <button type="button" class="btn-secondary" id="captureBtn" title="立即捕捉当前 ~/.codex-cloud/auth.json">
+          捕捉当前账号
+        </button>
+        <button type="button" class="btn-secondary" id="refreshAllBtn">
+          <svg class="spin-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <path d="M21 3v6h-6"/>
+          </svg>
+          <span id="refreshAllText">刷新全部额度</span>
+        </button>
+        <button type="button" class="btn-primary" id="smartSwitchBtn">
+          <span id="smartSwitchText">智能换到有额度账号</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="bento-grid" id="accountsGrid" aria-label="GPT 四账号额度卡片"></section>
+
+    <div class="add-slot-row">
+      <button type="button" class="link-btn" id="addAccountBtn">+ 新增账号槽位</button>
+    </div>
+
+    <section class="bottom-grid">
+      <article class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">本地模型换号台</h2>
+            <p class="panel-desc" id="localModelPanelDesc">优先使用 1 秒令牌热切；需要重登时可调本机千问 4 评估并执行</p>
+          </div>
+          <div class="panel-actions">
+            <button type="button" class="pill-btn pill-soft" id="recommendBtn">评估推荐</button>
+            <button type="button" class="pill-btn pill-danger-soft" id="stopJobBtn" hidden>停止任务</button>
+          </div>
+        </div>
+
+        <div class="rec-box" id="recBox">
+          <div class="rec-meta" id="recMeta">点击「评估推荐」或「智能换到有额度账号」查看调度建议</div>
+          <div class="rec-reason" id="recReason"></div>
+        </div>
+
+        <div class="job-box" id="jobBox" hidden>
+          <div class="job-head">
+            <span class="job-title" id="jobTitle">运行中任务</span>
+            <span class="job-badge" id="jobStatusBadge">running</span>
+          </div>
+          <pre class="job-log mono" id="jobLog"></pre>
+          <div class="job-foot" id="jobPromptRow" hidden>
+            <button type="button" class="pill-btn pill-soft" id="copyPromptBtn">复制本地模型换号指令</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">恢复提醒与策略</h2>
+            <p class="panel-desc">即使关闭网页标签页，后台服务也会持续监测并在恢复时弹出系统通知</p>
+          </div>
+          <button type="button" class="pill-btn pill-soft" id="testNotifyBtn">测试桌面通知</button>
+        </div>
+
+        <div class="policy-row">
+          <label class="toggle-row" for="desktopNotifyToggle">
+            <div>
+              <div class="toggle-label">额度恢复时弹出系统通知</div>
+              <div class="toggle-hint">5 小时窗口或本周额度恢复均会提醒（同一周期不重复打扰）</div>
+            </div>
+            <input type="checkbox" id="desktopNotifyToggle" class="ios-switch" />
+          </label>
+          <label class="toggle-row" for="autoSwitchToggle">
+            <div>
+              <div class="toggle-label">当前账号耗尽时标记优先切号</div>
+              <div class="toggle-hint">顶部高亮提醒并置顶推荐可用的备用账号</div>
+            </div>
+            <input type="checkbox" id="autoSwitchToggle" class="ios-switch" />
+          </label>
+        </div>
+
+        <div class="notif-list" id="notifList"></div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Account Edit & Credentials Sheet -->
+  <div class="sheet-backdrop" id="editSheet" hidden>
+    <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="editSheetTitle">
+      <div class="sheet-head">
+        <h2 id="editSheetTitle">编辑账号信息</h2>
+        <button type="button" class="close-x" id="editCloseBtn" aria-label="关闭">×</button>
+      </div>
+      <p class="sheet-desc">密码与 2FA 密钥仅保存在本机 `~/Library/Application Support/GPTQuotaBoard/credentials.json`（仅当前用户可读 `0600`）。</p>
+
+      <form id="editForm" class="sheet-form">
+        <div class="field-grid">
+          <label class="field">
+            <span>备注名称</span>
+            <input id="editNameInput" type="text" maxlength="48" required />
+          </label>
+          <label class="field">
+            <span>登录方式</span>
+            <select id="editLoginTypeInput">
+              <option value="password_totp">邮箱密码 + 2FA</option>
+              <option value="google_oauth">Google 账号登录</option>
+              <option value="oauth">其他 OAuth 登录</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>账号邮箱</span>
+          <input id="editEmailInput" type="text" maxlength="128" placeholder="例如：yourname@gmail.com（Google 登录可留空，登录后自动填）" />
+        </label>
+
+        <label class="field">
+          <span>备注</span>
+          <input id="editNoteInput" type="text" maxlength="200" placeholder="可选，例如：主力 Team 账号" />
+        </label>
+
+        <div class="cred-divider">凭据保险箱（仅本地安全保存，可留空）</div>
+
+        <label class="field">
+          <span>登录密码</span>
+          <div class="secret-row">
+            <input id="editPasswordInput" type="password" autocomplete="new-password" placeholder="留空或填写账号密码" />
+            <button type="button" class="pill-btn pill-ghost" id="togglePwdBtn">显示</button>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>2FA 密钥（Base32）</span>
+          <input id="editTotpInput" type="text" class="mono" placeholder="例如：JBSWY3DPEHPK3PXP" autocomplete="off" />
+        </label>
+
+        <div class="sheet-actions">
+          <button type="button" class="pill-btn pill-danger-soft" id="editDeleteBtn">删除槽位</button>
+          <div class="sheet-actions-right">
+            <button type="button" class="pill-btn pill-ghost" id="editCancelBtn">取消</button>
+            <button type="submit" class="pill-btn pill-blue" id="editSaveBtn">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Live 2FA TOTP Sheet -->
+  <div class="sheet-backdrop" id="totpSheet" hidden>
+    <div class="sheet-card sheet-card-narrow" role="dialog" aria-modal="true" aria-labelledby="totpSheetTitle">
+      <div class="sheet-head">
+        <h2 id="totpSheetTitle">实时 2FA 验证码</h2>
+        <button type="button" class="close-x" id="totpCloseBtn" aria-label="关闭">×</button>
+      </div>
+      <p class="sheet-desc" id="totpAccountDesc"></p>
+
+      <div class="totp-display">
+        <div class="totp-code mono" id="totpCode">------</div>
+        <div class="totp-bar-wrap">
+          <div class="totp-bar" id="totpBar"></div>
+        </div>
+        <div class="totp-sub mono" id="totpCountdown">剩余 -- 秒刷新</div>
+      </div>
+
+      <div class="sheet-actions">
+        <button type="button" class="pill-btn pill-ghost" id="totpCloseFooterBtn">关闭</button>
+        <button type="button" class="pill-btn pill-blue" id="totpCopyBtn">一键复制</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
